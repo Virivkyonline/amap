@@ -59,6 +59,7 @@ import online.virivky.amap.geo.Geo
 import online.virivky.amap.geo.GeoPoint
 import online.virivky.amap.location.LocationTracker
 import online.virivky.amap.map.DriveHud
+import online.virivky.amap.map.OfflineMaps
 import online.virivky.amap.map.JunctionView
 import online.virivky.amap.map.NavMap
 import online.virivky.amap.map.PoiIcons
@@ -741,6 +742,112 @@ class MainActivity : Activity() {
      * Čo vie apka o Android Auto: verzie, odkiaľ je lech-map nainštalovaná, či systém vidí jej službu
      * pre auto, a záznam pripojení a chýb z auta (na odfotenie a poslanie).
      */
+    /**
+     * Mapa bez internetu: kraje či celé Slovensko na stiahnutie (stav a veľkosť priebežne), a či ukladať
+     * mapu pozdĺž trasy pri navigácii.
+     */
+    private fun showOfflineMaps() {
+        val d = resources.displayMetrics.density
+        val pad = (20 * d).toInt()
+        fun mb(bytes: Long) = "${(bytes / 1_048_576.0).roundToInt()} MB"
+        val info = TextView(this).apply {
+            textSize = 14f
+            setTextColor(getColor(R.color.panel_text_secondary))
+            text = "Stiahnutá mapa sa zobrazí aj bez signálu. Hľadanie a výpočet novej trasy potrebujú internet. " +
+                "Stiahnuté kraje sa samy aktualizujú na Wi-Fi."
+        }
+        val route = CheckBox(this).apply {
+            text = "Pri navigácii uložiť mapu pozdĺž trasy"
+            isChecked = Settings.offlineRoute
+            setOnCheckedChangeListener { _, checked -> Settings.offlineRoute = checked }
+        }
+        val total = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, pad / 3, 0, pad / 3)
+        }
+        val list = android.widget.ListView(this)
+        fun rows() = OfflineMaps.areas.map { area ->
+            area.name to when (val state = OfflineMaps.state(area)) {
+                is OfflineMaps.State.None -> "Stiahnuť · približne ${area.estimateMb} MB"
+                is OfflineMaps.State.Downloading ->
+                    if (state.waiting) "Čaká na internet · ${state.percent} % · ${mb(state.bytes)}"
+                    else "Sťahujem ${state.percent} % · ${mb(state.bytes)}"
+                is OfflineMaps.State.Done ->
+                    "Stiahnuté · ${mb(state.bytes)}" + if (state.outdated) " · aktualizuje sa na Wi-Fi" else ""
+            }
+        }
+        val listAdapter = object : android.widget.BaseAdapter() {
+            var items = rows()
+            override fun getCount() = items.size
+            override fun getItem(position: Int) = items[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup?): View {
+                val view = convertView ?: layoutInflater.inflate(android.R.layout.simple_list_item_2, parent, false)
+                val (name, detail) = items[position]
+                view.findViewById<TextView>(android.R.id.text1).text = name
+                view.findViewById<TextView>(android.R.id.text2).text = detail
+                return view
+            }
+        }
+        list.adapter = listAdapter
+        fun refresh() {
+            listAdapter.items = rows()
+            listAdapter.notifyDataSetChanged()
+            total.text = "V telefóne spolu: ${mb(OfflineMaps.totalBytes)}" +
+                if (!OfflineMaps.online) " · bez internetu" else if (!OfflineMaps.unmetered) " · mobilné dáta" else ""
+        }
+        refresh()
+        val listener = OfflineMaps.Listener { refresh() }
+        OfflineMaps.addListener(listener)
+        list.setOnItemClickListener { _, _, position, _ ->
+            val area = OfflineMaps.areas[position]
+            when (OfflineMaps.state(area)) {
+                is OfflineMaps.State.None -> {
+                    val free = filesDir.usableSpace / 1_048_576
+                    val message = buildString {
+                        append("${area.name}: približne ${area.estimateMb} MB.")
+                        if (!OfflineMaps.unmetered) append("\n\nSi na mobilných dátach – odporúčame Wi-Fi.")
+                        if (free < area.estimateMb * 2) append("\n\nV telefóne je voľných len $free MB.")
+                    }
+                    AlertDialog.Builder(this)
+                        .setTitle("Stiahnuť mapu")
+                        .setMessage(message)
+                        .setPositiveButton("Stiahnuť") { _, _ ->
+                            OfflineMaps.download(area) { error -> error?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() } }
+                        }
+                        .setNegativeButton("Zrušiť", null)
+                        .show()
+                }
+                is OfflineMaps.State.Downloading -> AlertDialog.Builder(this)
+                    .setTitle(area.name)
+                    .setMessage("Mapa sa sťahuje. Zastaviť a vymazať, čo sa stiahlo?")
+                    .setPositiveButton("Zastaviť") { _, _ -> OfflineMaps.delete(area) }
+                    .setNegativeButton("Pokračovať", null)
+                    .show()
+                is OfflineMaps.State.Done -> AlertDialog.Builder(this)
+                    .setTitle(area.name)
+                    .setMessage("Vymazať stiahnutú mapu z telefónu?")
+                    .setPositiveButton("Vymazať") { _, _ -> OfflineMaps.delete(area) }
+                    .setNegativeButton("Nechať", null)
+                    .show()
+            }
+        }
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(info)
+            addView(route)
+            addView(total)
+            addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (360 * d).toInt()))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Mapa bez internetu")
+            .setView(layout)
+            .setPositiveButton("Zavrieť", null)
+            .setOnDismissListener { OfflineMaps.removeListener(listener) }
+            .show()
+    }
+
     private fun showCarDiagnostics() {
         val pm = packageManager
         val info = buildList {
@@ -1246,6 +1353,13 @@ class MainActivity : Activity() {
                 isChecked = Settings.speedTolerance == value
             })
         }
+        val offlineMaps = TextView(this).apply {
+            text = "Mapa bez internetu…"
+            textSize = 15f
+            setTextColor(getColor(R.color.amap_blue))
+            setPadding(0, padding / 2, 0, padding / 4)
+            setOnClickListener { showOfflineMaps() }
+        }
         val carDiagnostics = TextView(this).apply {
             text = "Android Auto – diagnostika"
             textSize = 15f
@@ -1275,6 +1389,7 @@ class MainActivity : Activity() {
             addView(warnSpeed)
             addView(toleranceLabel)
             addView(tolerance)
+            addView(offlineMaps)
             addView(carDiagnostics)
             addView(status)
         }

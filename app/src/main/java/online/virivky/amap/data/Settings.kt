@@ -29,6 +29,11 @@ object Settings {
             listeners.forEach { it() }
         }
 
+    /** Počas navigácie uložiť mapu pozdĺž trasy do telefónu (ide aj bez signálu). */
+    var offlineRoute: Boolean
+        get() = prefs.getBoolean("offline_route", true)
+        set(value) = prefs.edit().putBoolean("offline_route", value).apply()
+
     /** Tieňovanie terénu (reliéf kopcov). */
     var relief: Boolean
         get() = prefs.getBoolean("relief", true)

@@ -7,6 +7,7 @@ import online.virivky.amap.data.SavedPlaces
 import online.virivky.amap.data.Services
 import online.virivky.amap.data.Settings
 import online.virivky.amap.location.LocationTracker
+import online.virivky.amap.map.OfflineMaps
 import online.virivky.amap.nav.NavigationController
 import online.virivky.amap.util.CarLog
 import org.maplibre.android.MapLibre
@@ -22,6 +23,7 @@ class AmapApp : Application() {
         Settings.init(this)
         LocationTracker.init(this)
         NavigationController.init(this)
+        OfflineMaps.init(this)
         Services.init()
     }
 }

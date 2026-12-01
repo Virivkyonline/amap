@@ -232,8 +232,9 @@ object MapStyle {
      * [trafficKey] = kľúč TomTom; ak je zadaný, na cesty sa prekreslí živá premávka.
      * [aerial] = letecká mapa: fotky zhora namiesto kreslených plôch, cesty pri priblížení zmiznú (vidieť ich na fotke).
      * [relief] = tieňovanie terénu (kopce) zo Slovenska.
+     * [tiles] = bez internetu adresy dlaždíc stiahnutej verzie mapy ([OfflineMaps]) namiesto popisu OpenFreeMap.
      */
-    fun json(dark: Boolean, trafficKey: String? = null, aerial: Boolean = false, relief: Boolean = false): String {
+    fun json(dark: Boolean, trafficKey: String? = null, aerial: Boolean = false, relief: Boolean = false, tiles: String? = null): String {
         val c = if (dark) NIGHT else DAY
         // Od priblíženia 17 majú cesty skutočnú šírku (diaľnica 11 m na smer, hlavná 10 m, vedľajšia 8 m,
         // miestna 6,5 m, obslužná 4 m) a s každým stupňom sa zdvojnásobujú – ako v AMap pri jazde.
@@ -834,7 +835,8 @@ object MapStyle {
 
         return """{"version":8,"name":"amap-${if (dark) "night" else "day"}",
             "glyphs":"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
-            "sources":{"omt":{"type":"vector","url":"https://tiles.openfreemap.org/planet"},$sources},
+            "sources":{"omt":${if (tiles != null) """{"type":"vector","tiles":["$tiles"],"minzoom":0,"maxzoom":14}"""
+                else """{"type":"vector","url":"https://tiles.openfreemap.org/planet"}"""},$sources},
             "layers":[${(if (aerial) aerialLayers(all, dark) else all).joinToString(",")}]}"""
     }
 }

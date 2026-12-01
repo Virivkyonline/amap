@@ -72,4 +72,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-common:2.6.2")
     // Vektorová mapa (OpenGL variant – funguje aj pri kreslení na obrazovku auta).
     implementation("org.maplibre.gl:android-sdk-opengl:13.7.1")
+    // Vlastný klient HTTP pre MapLibre (mapa bez internetu); rovnaká verzia, akú MapLibre používa.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

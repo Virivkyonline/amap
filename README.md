@@ -53,6 +53,10 @@ Vlastná navigácia **lech-map** pre Android, ktorá funguje aj v **Android Auto
 - **tunely a podjazdy** sú na mape ako svetlejší polopriehľadný pás s prerušovanými okrajmi; v tuneli bez
   signálu ide auto po trase podľa poslednej rýchlosti a nepresné polohy (zo siete) neberie
 - počas navigácie sa mapa po posunutí prstom (aj náhodnom dotyku) po 10 s sama vráti na polohu
+- **mapa bez internetu** (nastavenia → Mapa bez internetu): stiahnutie celého Slovenska alebo krajov do telefónu
+  (približná veľkosť a priebeh sťahovania), stiahnuté kraje sa samy aktualizujú na Wi-Fi; pri navigácii sa
+  mapa pozdĺž trasy uloží automaticky (pás ~1,6 km), takže pri výpadku signálu nezmizne; hľadanie a výpočet
+  novej trasy potrebujú internet
 - **jazda bez trasy** (ako v AMap): od ~10 km/h sa mapa otáča v smere jazdy, auto je dole a ide po ceste
   v pravom pruhu, priblíženie podľa rýchlosti; po 1,5 min státia späť na bežnú mapu
 - auto na mape nezaostáva za skutočnou polohou: ide tam, kde podľa rýchlosti práve je (GPS meria raz

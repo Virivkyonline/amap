@@ -232,6 +232,26 @@ class NavMap(
 
     private val savedListener = SavedPlaces.Listener { update() }
 
+    /** Adresy dlaždíc stiahnutej mapy, s ktorými je štýl načítaný (null = popis OpenFreeMap z internetu). */
+    private var offlineTiles: String? = null
+    private var offlineReloadPosted = false
+
+    /**
+     * Stratil sa alebo vrátil internet: mapa sa prepne na stiahnutú verziu a späť. Až keď stav chvíľu trvá
+     * (krátky tunel mapu neprekresľuje).
+     */
+    private val offlineListener = OfflineMaps.Listener {
+        if (offlineReloadPosted || OfflineMaps.offlineTiles() == offlineTiles) return@Listener
+        offlineReloadPosted = true
+        // Hneď po spustení (stav stiahnutých máp sa práve zistil) bez čakania.
+        val delay = if (SystemClock.uptimeMillis() - styleLoadedAt < 30_000) 500L else OFFLINE_SWITCH_MS
+        Bg.main.postDelayed({
+            offlineReloadPosted = false
+            if (!disposed && OfflineMaps.offlineTiles() != offlineTiles) loadStyle()
+        }, delay)
+    }
+    private var styleLoadedAt = 0L
+
     private val crossingsListener = Crossings.Listener { updateCrossings() }
 
     init {
@@ -252,6 +272,7 @@ class NavMap(
         Settings.addListener(settingsListener)
         Crossings.addListener(crossingsListener)
         SavedPlaces.addListener(savedListener)
+        OfflineMaps.addListener(offlineListener)
         // Dopravné udalosti vo výreze mapy (mimo navigácie; počas jazdy tie na trase).
         map.addOnCameraIdleListener {
             // Pri sledovaní auta sa kamera posúva po snímkach – stačí raz za pol sekundy.
@@ -278,13 +299,16 @@ class NavMap(
         Settings.removeListener(settingsListener)
         Crossings.removeListener(crossingsListener)
         SavedPlaces.removeListener(savedListener)
+        OfflineMaps.removeListener(offlineListener)
     }
 
     private fun loadStyle() {
         style = null
         aerial = Settings.aerialMap
         relief = Settings.relief
-        val builder = Style.Builder().fromJson(MapStyle.json(dark, trafficKey, aerial, relief))
+        offlineTiles = OfflineMaps.offlineTiles()
+        styleLoadedAt = SystemClock.uptimeMillis()
+        val builder = Style.Builder().fromJson(MapStyle.json(dark, trafficKey, aerial, relief, offlineTiles))
         vehicle = Settings.vehicleModel to Settings.vehicleColor
         MapIcons.all(context).forEach { (name, bitmap) -> builder.withImage(name, bitmap) }
         map.setStyle(builder) { loaded ->
@@ -1337,6 +1361,9 @@ class NavMap(
         private const val CRUISE_ZOOM = 17.4
         /** Najďalej od cesty (m), aby sa auto bez trasy ešte „prilepilo“ na cestu. */
         private const val SNAP_M = 15.0
+
+        /** Ako dlho musí trvať výpadok (či návrat) internetu, kým sa mapa prepne na stiahnutú verziu a späť. */
+        private const val OFFLINE_SWITCH_MS = 20_000L
 
         /** Po koľkých ms bez dotyku sa mapa počas navigácie vráti na polohu. */
         private const val RECENTER_MS = 10_000L
